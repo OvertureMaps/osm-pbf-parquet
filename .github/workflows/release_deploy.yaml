@@ -31,6 +31,8 @@ jobs:
     name: Upload assets
     permissions:
       contents: write # Required for uploading release assets
+      id-token: write # Required for build provenance attestation
+      attestations: write # Required for build provenance attestation
     strategy:
       matrix:
         include:
@@ -52,40 +54,33 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: taiki-e/upload-rust-binary-action@f0d45ae91ee7b8ee928de7a9d04d893a08bcbec6 # v1.30.2
+      - id: build
+        uses: taiki-e/upload-rust-binary-action@f0d45ae91ee7b8ee928de7a9d04d893a08bcbec6 # v1.30.2
         with:
           bin: osm-pbf-parquet
           target: ${{ matrix.target }}
+          checksum: sha256
           token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: |
+            ${{ steps.build.outputs.zip }}
+            ${{ steps.build.outputs.tar-gz }}
 
   checksums:
-    name: Publish checksums and attestations
+    name: Publish aggregate checksums
     needs: upload-assets
     runs-on: ubuntu-latest
     permissions:
       contents: write # Required for uploading the checksums file
-      id-token: write # Required for build provenance attestation
-      attestations: write # Required for build provenance attestation
     steps:
-      - name: Download release archives
+      - name: Combine per-archive checksums
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ github.event.release.tag_name }}
         run: |
-          gh release download "${TAG}" --repo "${GITHUB_REPOSITORY}" \
-            --pattern 'osm-pbf-parquet-*.tar.gz' --pattern 'osm-pbf-parquet-*.zip'
-      - name: Generate checksums
-        env:
-          TAG: ${{ github.event.release.tag_name }}
-        run: |
-          test "$(ls osm-pbf-parquet-* | wc -l)" -eq 5
-          sha256sum osm-pbf-parquet-* > "osm-pbf-parquet_${TAG#v}_checksums.txt"
-          sha256sum -c "osm-pbf-parquet_${TAG#v}_checksums.txt"
-      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
-        with:
-          subject-path: osm-pbf-parquet-*
-      - name: Upload checksums
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAG: ${{ github.event.release.tag_name }}
-        run: gh release upload "${TAG}" "osm-pbf-parquet_${TAG#v}_checksums.txt" --repo "${GITHUB_REPOSITORY}" --clobber
+          gh release download "${TAG}" --repo "${GITHUB_REPOSITORY}" --pattern '*.sha256'
+          test "$(ls ./*.sha256 | wc -l)" -eq 5
+          cat ./*.sha256 | sort -k2 > "osm-pbf-parquet_${TAG#v}_checksums.txt"
+          cat "osm-pbf-parquet_${TAG#v}_checksums.txt"
+          gh release upload "${TAG}" "osm-pbf-parquet_${TAG#v}_checksums.txt" --repo "${GITHUB_REPOSITORY}"
