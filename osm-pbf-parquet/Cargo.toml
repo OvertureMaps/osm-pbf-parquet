@@ -1,6 +1,6 @@
 [package]
 name = "osm-pbf-parquet"
-version = "0.2.0"
+version = "0.2.1"
 authors = [
     "Brad Richardson <bradrichardson@meta.com>",
     "Francisco Jiménez <jjcfrank@gmail.com>",
