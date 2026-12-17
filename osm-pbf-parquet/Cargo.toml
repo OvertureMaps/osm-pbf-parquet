@@ -33,7 +33,7 @@ sysinfo = "0.38.2"
 thiserror = "2.0.18"
 tokio = { version = "1.49.0", features = ["rt", "rt-multi-thread", "io-util"] }
 tokio-util = { version = "0.7.18", features = ["io-util"] }
-url = "2.5.8"
+url = "2.5.9"
 
 [dev-dependencies]
 criterion = { version = "0.8.2", features = ["async_futures", "async_tokio"] }
